@@ -1,0 +1,28 @@
+{
+  "title": "NCAA Football 14",
+  "package": "nxcaa2014",
+  "nro": "nxcaa2014.nro",
+  "shaders": true,
+  "asis": [
+    "default\\.xex"
+  ],
+  "min_pack_size": 4096,
+  "skip": [
+    "\\$SystemUpdate/.*",
+    "achievements/.*"
+  ],
+  "needs": [
+    "qkl_boot\\.AST",
+    "qkl_cache\\.AST",
+    "qkl_fe2ig\\.AST",
+    "qkl_interface\\.AST",
+    "qkl_misc\\.AST",
+    "qkl_stream\\.AST"
+  ],
+  "dlc": false,
+  "texts": {
+    "game": "Your Xbox 360 disc of NCAA Football 14 as an <code>.iso</code>, or the folder it was extracted to (with <code>default.xex</code>, the <code>qkl_*.AST</code> archives and <code>data</code>).",
+    "settings": "Settings changed in the game's menu are saved to <code>renut.toml</code> in the game's folder on the SD card.",
+    "footer": "NCAA Football is a trademark of its owners. Not affiliated with or endorsed by Electronic Arts, the NCAA, Microsoft or Nintendo."
+  }
+}
