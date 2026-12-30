@@ -69,7 +69,7 @@
   },
   "texts": {
     "game": "Your Xbox 360 disc of NCAA Football 14 as an <code>.iso</code>, or the folder it was extracted to (with <code>default.xex</code>, the <code>qkl_*.AST</code> archives and <code>data</code>).",
-    "revamped": "Optional: choose one folder containing all <strong>College Football Revamped (Xbox 360 V21)</strong> files — all 6 <code>qkl_*.ast</code> archives and the unpacked DLC packages (23 conference packs + <strong>only one</strong> Oregon pack, in the same folder or a <code>DLC/</code> subfolder). Every <code>.ast</code> archive is checked for <code>BGFA1.05</code> and every DLC package is verified for NCAA 14 (<code>454109B6</code>).",
+    "revamped": "Optional: choose one folder containing all <strong>College Football Revamped (Xbox 360 V21)</strong> files (<a href=\"https://github.com/cfbrevamped/CFBR-Easy-Installer/blob/master/XBOX/index.md\" target=\"_blank\" rel=\"noopener noreferrer\">download guide</a>) — all 6 <code>qkl_*.ast</code> archives and the unpacked DLC packages (23 conference packs + <strong>only one</strong> Oregon pack, in the same folder or a <code>DLC/</code> subfolder). Every <code>.ast</code> archive is checked for <code>BGFA1.05</code> and every DLC package is verified for NCAA 14 (<code>454109B6</code>).",
     "settings": "Settings changed in the game's menu are saved to <code>renut.toml</code> in the game's folder on the SD card.",
     "footer": "NCAA Football is a trademark of its owners. Not affiliated with or endorsed by Electronic Arts, the NCAA, Microsoft or Nintendo."
   }
