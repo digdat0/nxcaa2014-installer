@@ -1,5 +1,5 @@
 log_level = "info"
-banjo_show_fps = true
+banjo_show_fps = false
 input_menu_combo = "L+R+MINUS"
 input_xbox_layout = true
 input_rumble = false
