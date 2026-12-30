@@ -15,7 +15,7 @@ const revampedFolderInput = $('revamped-folder');
 const revampedClear = $('revamped-clear'), revampedChosen = $('revamped-chosen'), revampedDetected = $('revamped-detected');
 const updateInput = $('update'), updateFolderInput = $('update-folder'), updateChosen = $('update-chosen');
 const updateDetected = $('update-detected');
-const create = $('create'), compileBox = $('compile'), bar = $('bar'), logBox = $('log');
+const create = $('create'), cancelBtn = $('cancel'), compileBox = $('compile'), bar = $('bar'), logBox = $('log');
 // no-cache (blur-nx-installer, 2026-11-19): the browser asks the server whether its copy is current, so a copy it
 // cached (GitHub Pages allows 10 minutes) never meets a newer release
 const manifest = fetch('./release/manifest.json', { cache: 'no-cache' }).then((r) => {
@@ -31,6 +31,7 @@ let dlcInvalid = false;
 let update = null;  // blur-nx (2026-11-18): the title update when game.json names one: [{ path (in the update), size, file }]
 let busy = false;
 let downloadFrame = null;
+let cancelCurrent = null;
 
 // the texts of game.json (trusted: the port's own file, as the page's HTML is)
 game.then((g) => {
@@ -515,17 +516,30 @@ create.addEventListener('click', async () => {
   const zipName = `${(await game).package}.zip`;
   busy = true;
   create.disabled = true;
+  if (cancelBtn) cancelBtn.hidden = false;
   bar.hidden = false;
   bar.value = 0;
   logBox.textContent = '';
   const channel = new MessageChannel();
   const keepAlive = setInterval(() => controller.postMessage({ type: 'ping' }), 10000);
   const worker = new Worker('./worker.js', { type: 'module' });
+  let activeDownloadId = null;
   const finish = () => {
     clearInterval(keepAlive);
     worker.terminate();
+    cancelCurrent = null;
+    if (cancelBtn) cancelBtn.hidden = true;
     busy = false;
     updateCreate();
+  };
+  cancelCurrent = () => {
+    if (activeDownloadId) controller.postMessage({ type: 'cancel', id: activeDownloadId });
+    downloadFrame?.remove();
+    downloadFrame = null;
+    bar.hidden = true;
+    bar.value = 0;
+    log('Cancelled.', true);
+    finish();
   };
   worker.onmessage = async ({ data }) => {
     if (data.type === 'log') {
@@ -534,6 +548,7 @@ create.addEventListener('click', async () => {
       bar.value = data.fraction;
     } else if (data.type === 'start') {
       const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      activeDownloadId = id;
       const ack = new MessageChannel();
       const registered = new Promise((resolve) => (ack.port1.onmessage = resolve));
       controller.postMessage({ type: 'download', id, filename: zipName, size: null }, [channel.port2, ack.port2]);
@@ -564,3 +579,5 @@ create.addEventListener('click', async () => {
   worker.postMessage({ entries, dlc, revamped, update: update || [], compile: compileBox.checked, options, port: channel.port1 },
                      [channel.port1]);
 });
+
+cancelBtn?.addEventListener('click', () => cancelCurrent?.());
