@@ -11,7 +11,7 @@ import { checkUpdate, updateFromPackage } from './lib/update.js';
 const $ = (id) => document.getElementById(id);
 const folderInput = $('folder'), isoInput = $('iso'), chosen = $('chosen'), detected = $('detected');
 const dlcInput = $('dlc'), dlcFolderInput = $('dlc-folder'), dlcChosen = $('dlc-chosen'), dlcDetected = $('dlc-detected');
-const revampedFolderInput = $('revamped-folder'), revampedFilesInput = $('revamped-files');
+const revampedFolderInput = $('revamped-folder');
 const revampedClear = $('revamped-clear'), revampedChosen = $('revamped-chosen'), revampedDetected = $('revamped-detected');
 const updateInput = $('update'), updateFolderInput = $('update-folder'), updateChosen = $('update-chosen');
 const updateDetected = $('update-detected');
@@ -178,11 +178,13 @@ async function chooseDlc(list) {
   updateCreate();
 }
 
-// College Football Revamped: validates the 6 replacement BGFA1.05 .ast archives (and auto-detects any DLC/ packages
-// when the player picks their unpacked Revamped root folder).
+// College Football Revamped: validates all 6 BGFA1.05 .ast archives AND the unpacked CFBR DLC packages
+// together from a single folder (both flat or with a DLC/ subfolder).
 function clearRevamped() {
   revamped = [];
+  dlc = [];
   revampedInvalid = false;
+  dlcInvalid = false;
   if (revampedClear) revampedClear.hidden = true;
   if (revampedChosen) revampedChosen.textContent = 'None (stock game).';
   if (revampedDetected) revampedDetected.hidden = true;
@@ -191,10 +193,13 @@ function clearRevamped() {
 
 async function chooseRevamped(list, what) {
   revamped = [];
+  dlc = [];
   revampedInvalid = false;
+  dlcInvalid = false;
   updateCreate();
   const g = await game;
   const expected = (g.revamped?.files || []).map((f) => f.toLowerCase());
+  const wantTid = g.revamped?.title_id ? parseInt(g.revamped.title_id, 16) >>> 0 : 0;
   if (!list.length || !expected.length) { clearRevamped(); return; }
   revampedClear.hidden = false;
 
@@ -210,49 +215,63 @@ async function chooseRevamped(list, what) {
   }
 
   const astList = [...astByName.values()];
-  const total = astList.reduce((n, e) => n + e.size, 0);
-  revampedChosen.textContent = `${what}: ${astList.length}/${expected.length} .ast archives, ${formatSize(total)}`;
+  show('', 'Checking Revamped .ast archives and DLC packages...', revampedDetected);
 
   const missing = expected.filter((name) => !astByName.has(name));
   if (missing.length) {
-    show('bad', `Missing Revamped archive${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}. Choose all ${expected.length} Revamped .ast files (or click Clear for stock).`, revampedDetected);
+    revampedChosen.textContent = `${what}: ${astList.length}/${expected.length} .ast archives`;
+    show('bad', `Missing Revamped archive${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}. Put all ${expected.length} Revamped .ast files and the unpacked DLC packages in one folder (or click Clear for stock).`, revampedDetected);
     revampedInvalid = true;
     updateCreate();
     return;
   }
 
-  show('', 'Checking Revamped .ast archive headers (BGFA1.05)...', revampedDetected);
-  const bad = [];
+  const badAst = [];
   for (const e of astList) {
     const hdr = String.fromCharCode(...new Uint8Array(await e.file.slice(0, 8).arrayBuffer()));
-    if (hdr !== 'BGFA1.05') bad.push(`${e.path} (header "${hdr.replace(/[^\x20-\x7e]/g, '?')}", expected BGFA1.05)`);
-    else if (e.size < 1024 || e.size >= 4294967296) bad.push(`${e.path} (unexpected size ${formatSize(e.size)})`);
+    if (hdr !== 'BGFA1.05') badAst.push(`${e.path} (header "${hdr.replace(/[^\x20-\x7e]/g, '?')}", expected BGFA1.05)`);
+    else if (e.size < 1024 || e.size >= 4294967296) badAst.push(`${e.path} (unexpected size ${formatSize(e.size)})`);
   }
-  if (bad.length) {
-    show('bad', `Invalid Revamped file${bad.length === 1 ? '' : 's'}: ${bad.join('; ')}.`, revampedDetected);
+  if (badAst.length) {
+    revampedChosen.textContent = `${what}: ${astList.length}/${expected.length} .ast archives`;
+    show('bad', `Invalid Revamped .ast file${badAst.length === 1 ? '' : 's'}: ${badAst.join('; ')}.`, revampedDetected);
     revampedInvalid = true;
     updateCreate();
     return;
   }
 
-  // If the user picked their unpacked Revamped root folder and it contains DLC packages, load them into the DLC step automatically.
-  if (dlcCandidates.length && !dlc.length) {
-    const foundDlc = [];
-    for (const e of dlcCandidates) {
-      const info = await inspectXboxPackage(e.file);
-      if (info && info.contentType === 2 && info.titleId === (parseInt(g.revamped.title_id, 16) >>> 0)) {
-        const cleanPath = e.path.replace(/^dlc\//i, '');
-        foundDlc.push({ ...e, path: cleanPath });
-      }
-    }
-    if (foundDlc.length) await chooseDlc(foundDlc);
+  const foundDlc = [];
+  let wrongTitle = 0;
+  for (const e of dlcCandidates) {
+    const info = await inspectXboxPackage(e.file);
+    if (!info) continue;
+    if (wantTid && (info.titleId !== wantTid || info.contentType !== 2)) { wrongTitle++; continue; }
+    const cleanPath = e.path.replace(/^dlc\//i, '');
+    foundDlc.push({ ...e, path: cleanPath });
   }
 
-  const dlcNote = dlc.length
-    ? ` (${dlc.length} DLC package${dlc.length === 1 ? '' : 's'} ready).`
-    : ' Remember to also add the CFBR DLC packages below (23 conference packs + 1 Oregon pack) or games will hang on loading.';
-  show('good', `All ${astList.length} College Football Revamped .ast archives verified (BGFA1.05) — will replace stock archives in switch/${g.package}/game_root/.${dlcNote}`, revampedDetected);
+  const totalBytes = astList.reduce((n, e) => n + e.size, 0) + foundDlc.reduce((n, e) => n + e.size, 0);
+  revampedChosen.textContent = `${what}: ${astList.length} .ast archives + ${foundDlc.length} DLC package${foundDlc.length === 1 ? '' : 's'}, ${formatSize(totalBytes)}`;
+
+  if (!foundDlc.length) {
+    show('bad', `Found all ${astList.length} Revamped .ast archives, but no NCAA 14 DLC packages (title ${g.revamped.title_id}) in this folder. Put the unpacked CFBR DLC packages (23 conference packs + 1 Oregon pack) in the same folder or a DLC/ subfolder so games do not hang on loading.`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
+
+  const oregon = foundDlc.filter((e) => /oregon/i.test(e.path));
+  if (oregon.length > 1) {
+    show('bad', `Found ${oregon.length} Oregon DLC packages (${oregon.map((e) => e.path.split('/').pop()).join(', ')}): keep ONLY ONE Oregon package in the Revamped folder.`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
+
+  const skippedNote = wrongTitle ? ` (${wrongTitle} non-NCAA14 package${wrongTitle === 1 ? '' : 's'} ignored)` : '';
+  show('good', `Revamped verified: ${astList.length} .ast archives (BGFA1.05) + ${foundDlc.length} DLC package${foundDlc.length === 1 ? '' : 's'} (${g.revamped.title_id})${skippedNote}. Replaces stock .ast files in switch/${g.package}/game_root/ and copies DLC to switch/${g.package}/dlc/.`, revampedDetected);
   revamped = astList;
+  dlc = foundDlc;
   updateCreate();
 }
 
@@ -352,12 +371,6 @@ dlcFolderInput?.addEventListener('change', async (event) => {
   event.target.value = '';
   // the paths inside the chosen folder (its own name dropped): the game walks into subfolders of dlc/
   await chooseDlc(files.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), size: file.size, file })));
-});
-
-revampedFilesInput?.addEventListener('change', async (event) => {
-  const files = [...event.target.files];
-  event.target.value = '';
-  await chooseRevamped(files.map((file) => ({ path: file.name, size: file.size, file })), `${files.length} files`);
 });
 
 revampedFolderInput?.addEventListener('change', async (event) => {

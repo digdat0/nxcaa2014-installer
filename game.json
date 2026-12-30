@@ -19,7 +19,7 @@
     "qkl_misc\\.AST",
     "qkl_stream\\.AST"
   ],
-  "dlc": true,
+  "dlc": false,
   "revamped": {
     "title_id": "454109B6",
     "files": [
@@ -33,8 +33,7 @@
   },
   "texts": {
     "game": "Your Xbox 360 disc of NCAA Football 14 as an <code>.iso</code>, or the folder it was extracted to (with <code>default.xex</code>, the <code>qkl_*.AST</code> archives and <code>data</code>).",
-    "revamped": "Optional: choose your unpacked <strong>College Football Revamped (Xbox 360 V21)</strong> folder (with all 6 <code>qkl_*.ast</code> files and optional <code>DLC/</code> subfolder), or choose the 6 <code>.ast</code> files directly. Each archive is checked for a valid <code>BGFA1.05</code> header and replaces the stock archive in <code>game_root/</code>.",
-    "dlc": "Optional (required for College Football Revamped): choose your Xbox 360 DLC packages (23 CFBR conference packs + <strong>only one</strong> Oregon pack). Packages are verified for NCAA 14 (title <code>454109B6</code>) and copied to <code>dlc/</code>.",
+    "revamped": "Optional: choose one folder containing all <strong>College Football Revamped (Xbox 360 V21)</strong> files — all 6 <code>qkl_*.ast</code> archives and the unpacked DLC packages (23 conference packs + <strong>only one</strong> Oregon pack, in the same folder or a <code>DLC/</code> subfolder). Every <code>.ast</code> archive is checked for <code>BGFA1.05</code> and every DLC package is verified for NCAA 14 (<code>454109B6</code>).",
     "settings": "Settings changed in the game's menu are saved to <code>renut.toml</code> in the game's folder on the SD card.",
     "footer": "NCAA Football is a trademark of its owners. Not affiliated with or endorsed by Electronic Arts, the NCAA, Microsoft or Nintendo."
   }
