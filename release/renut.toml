@@ -61,3 +61,6 @@ sasrt_gpu_tiled_cache = false
 sasrt_gpu_lazy_depth_resolve = false
 banjo_deko3d_uam_pressure = false
 banjo_deko3d_variant_log = false
+
+# Stadium crowd attendance percentage (0-100 in 10% steps; also adjustable in L+R+MINUS -> Game tab)
+ncaa_crowd_percent = 50

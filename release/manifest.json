@@ -1,11 +1,11 @@
 {
-  "version": "0.2.0",
+  "version": "1.0.0",
   "builds": [
     {
       "edition": "Xbox 360 disc",
       "xex_sha256": "b6697d5363bda8e61b5d56fbc5f177e707f0dfa6cfbbd4c25231c40defdc7667",
       "nro": "nxcaa2014.nro",
-      "nro_sha256": "444946fefe8eb2ee5c366dfd3124f103e84de06124ee074041dce6058d4b0046",
+      "nro_sha256": "7b388257b3169c7086535d276d44890015f2912f9d553c710a1301fcc8a7832e",
       "game_files": {
         "data/xenon/speech/PA/samplebanks_dat.sbs": 70216208,
         "data/xenon/speech/PCHAT/samplebanks_dat.sbs": 14362472,
@@ -4680,7 +4680,7 @@
           "path": "renut.toml",
           "source": "renut.toml",
           "with_cache": false,
-          "sha256": "9d7f6d88845e3f4aabf6c1c72e5390a9de6c3a1fa8ceb754b39feb81eb60ca42"
+          "sha256": "ffd87e1c96b6b8d1fb7012953f954349f334fa64b5aad28e914e3e0b3f2f192e"
         }
       ]
     }
