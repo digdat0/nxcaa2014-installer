@@ -11,6 +11,8 @@ import { checkUpdate, updateFromPackage } from './lib/update.js';
 const $ = (id) => document.getElementById(id);
 const folderInput = $('folder'), isoInput = $('iso'), chosen = $('chosen'), detected = $('detected');
 const dlcInput = $('dlc'), dlcFolderInput = $('dlc-folder'), dlcChosen = $('dlc-chosen'), dlcDetected = $('dlc-detected');
+const revampedFolderInput = $('revamped-folder'), revampedFilesInput = $('revamped-files');
+const revampedClear = $('revamped-clear'), revampedChosen = $('revamped-chosen'), revampedDetected = $('revamped-detected');
 const updateInput = $('update'), updateFolderInput = $('update-folder'), updateChosen = $('update-chosen');
 const updateDetected = $('update-detected');
 const create = $('create'), compileBox = $('compile'), bar = $('bar'), logBox = $('log');
@@ -23,6 +25,9 @@ const manifest = fetch('./release/manifest.json', { cache: 'no-cache' }).then((r
 const game = fetch('./game.json', { cache: 'no-cache' }).then((r) => r.json());
 let entries = null;
 let dlc = [];  // [{ path (under dlc/), size, file }]
+let revamped = [];  // [{ path (lowercase filename), size, file }]
+let revampedInvalid = false;
+let dlcInvalid = false;
 let update = null;  // blur-nx (2026-11-18): the title update when game.json names one: [{ path (in the update), size, file }]
 let busy = false;
 let downloadFrame = null;
@@ -33,6 +38,7 @@ game.then((g) => {
   for (const el of document.querySelectorAll('[data-game]')) el.textContent = g[el.dataset.game];
   for (const el of document.querySelectorAll('[data-text]')) el.innerHTML = g.texts?.[el.dataset.text] || '';
   if ($('dlc-step')) $('dlc-step').hidden = !g.dlc;  // a port's page may leave the DLC step out (blur-nx-installer)
+  if ($('revamped-step')) $('revamped-step').hidden = !g.revamped;
   $('update-step').hidden = !g.update;
   for (const el of document.querySelectorAll('[data-update]')) el.textContent = g.update?.[el.dataset.update] || '';
   // the steps' numbers, over the ones this game shows
@@ -76,7 +82,7 @@ let needsUpdate = false;
 game.then((g) => { needsUpdate = !!g.update; updateCreate(); });
 
 function updateCreate() {
-  create.disabled = busy || !entries || (needsUpdate && !update);
+  create.disabled = busy || !entries || (needsUpdate && !update) || revampedInvalid || dlcInvalid;
 }
 
 // list: [{ path (in the game), size, file, offset (in a disc image) }]
@@ -117,30 +123,137 @@ async function choose(list, what) {
 }
 
 // The DLC: Xbox 360 packages ("LIVE", "PIRS" or "CON "), copied whole to switch/<package>/dlc/; the game installs them.
+function readBe32(bytes, offset) {
+  return ((bytes[offset] << 24) | (bytes[offset + 1] << 16) | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0;
+}
+
+async function inspectXboxPackage(file) {
+  if (file.size < 0x1000) return null;
+  const h = new Uint8Array(await file.slice(0, 0x368).arrayBuffer());
+  const magic = String.fromCharCode(h[0], h[1], h[2], h[3]);
+  if (magic !== 'LIVE' && magic !== 'PIRS' && magic !== 'CON ') return null;
+  return { magic, contentType: readBe32(h, 0x344), titleId: readBe32(h, 0x360) };
+}
+
 async function chooseDlc(list) {
   dlc = [];
+  dlcInvalid = false;
+  updateCreate();
   const g = await game;
   if (!list.length) {
     dlcChosen.textContent = 'None.';
     dlcDetected.hidden = true;
     return;
   }
+  const wantTid = g.revamped?.title_id ? parseInt(g.revamped.title_id, 16) >>> 0 : 0;
   const kept = [];
-  let skipped = 0;
+  let skipped = 0, wrongTitle = 0;
   for (const e of list) {
-    const magic = String.fromCharCode(...new Uint8Array(await e.file.slice(0, 4).arrayBuffer()));
-    if (e.size >= 0x1000 && (magic === 'LIVE' || magic === 'PIRS' || magic === 'CON ')) kept.push(e);
-    else skipped++;
+    const info = await inspectXboxPackage(e.file);
+    if (!info) { skipped++; continue; }
+    if (wantTid && (info.titleId !== wantTid || info.contentType !== 2)) { wrongTitle++; continue; }
+    kept.push(e);
   }
   const total = kept.reduce((n, e) => n + e.size, 0);
+  const extra = [];
+  if (skipped) extra.push(`${skipped} other file${skipped === 1 ? '' : 's'} left out`);
+  if (wrongTitle) extra.push(`${wrongTitle} non-matching package${wrongTitle === 1 ? '' : 's'} left out`);
   dlcChosen.textContent = `${kept.length} package${kept.length === 1 ? '' : 's'}, ${formatSize(total)}` +
-    (skipped ? ` (${skipped} other file${skipped === 1 ? '' : 's'} left out)` : '');
+    (extra.length ? ` (${extra.join('; ')})` : '');
   if (!kept.length) {
-    show('bad', 'None of these is an Xbox 360 package.', dlcDetected);
+    show('bad', wantTid ? `No valid NCAA 14 DLC packages found (title ${g.revamped.title_id}, content type 2).` : 'None of these is an Xbox 360 package.', dlcDetected);
+    dlcInvalid = true;
+    updateCreate();
     return;
   }
-  show('good', `${kept.length} DLC package${kept.length === 1 ? '' : 's'} will go to switch/${g.package}/dlc/.`, dlcDetected);
+  const oregon = kept.filter((e) => /oregon/i.test(e.path));
+  if (oregon.length > 1) {
+    show('bad', `Found ${oregon.length} Oregon DLC packages (${oregon.map((e) => e.path.split('/').pop()).join(', ')}): keep ONLY ONE Oregon package.`, dlcDetected);
+    dlcInvalid = true;
+    updateCreate();
+    return;
+  }
+  show('good', `${kept.length} DLC package${kept.length === 1 ? '' : 's'} verified and will go to switch/${g.package}/dlc/.`, dlcDetected);
   dlc = kept;
+  updateCreate();
+}
+
+// College Football Revamped: validates the 6 replacement BGFA1.05 .ast archives (and auto-detects any DLC/ packages
+// when the player picks their unpacked Revamped root folder).
+function clearRevamped() {
+  revamped = [];
+  revampedInvalid = false;
+  if (revampedClear) revampedClear.hidden = true;
+  if (revampedChosen) revampedChosen.textContent = 'None (stock game).';
+  if (revampedDetected) revampedDetected.hidden = true;
+  updateCreate();
+}
+
+async function chooseRevamped(list, what) {
+  revamped = [];
+  revampedInvalid = false;
+  updateCreate();
+  const g = await game;
+  const expected = (g.revamped?.files || []).map((f) => f.toLowerCase());
+  if (!list.length || !expected.length) { clearRevamped(); return; }
+  revampedClear.hidden = false;
+
+  const astByName = new Map();
+  const dlcCandidates = [];
+  for (const e of list) {
+    const base = e.path.split('/').pop().toLowerCase();
+    if (expected.includes(base)) {
+      if (!astByName.has(base)) astByName.set(base, { ...e, path: base });
+    } else if (!base.endsWith('.ast') && e.size >= 0x1000) {
+      dlcCandidates.push(e);
+    }
+  }
+
+  const astList = [...astByName.values()];
+  const total = astList.reduce((n, e) => n + e.size, 0);
+  revampedChosen.textContent = `${what}: ${astList.length}/${expected.length} .ast archives, ${formatSize(total)}`;
+
+  const missing = expected.filter((name) => !astByName.has(name));
+  if (missing.length) {
+    show('bad', `Missing Revamped archive${missing.length === 1 ? '' : 's'}: ${missing.join(', ')}. Choose all ${expected.length} Revamped .ast files (or click Clear for stock).`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
+
+  show('', 'Checking Revamped .ast archive headers (BGFA1.05)...', revampedDetected);
+  const bad = [];
+  for (const e of astList) {
+    const hdr = String.fromCharCode(...new Uint8Array(await e.file.slice(0, 8).arrayBuffer()));
+    if (hdr !== 'BGFA1.05') bad.push(`${e.path} (header "${hdr.replace(/[^\x20-\x7e]/g, '?')}", expected BGFA1.05)`);
+    else if (e.size < 1024 || e.size >= 4294967296) bad.push(`${e.path} (unexpected size ${formatSize(e.size)})`);
+  }
+  if (bad.length) {
+    show('bad', `Invalid Revamped file${bad.length === 1 ? '' : 's'}: ${bad.join('; ')}.`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
+
+  // If the user picked their unpacked Revamped root folder and it contains DLC packages, load them into the DLC step automatically.
+  if (dlcCandidates.length && !dlc.length) {
+    const foundDlc = [];
+    for (const e of dlcCandidates) {
+      const info = await inspectXboxPackage(e.file);
+      if (info && info.contentType === 2 && info.titleId === (parseInt(g.revamped.title_id, 16) >>> 0)) {
+        const cleanPath = e.path.replace(/^dlc\//i, '');
+        foundDlc.push({ ...e, path: cleanPath });
+      }
+    }
+    if (foundDlc.length) await chooseDlc(foundDlc);
+  }
+
+  const dlcNote = dlc.length
+    ? ` (${dlc.length} DLC package${dlc.length === 1 ? '' : 's'} ready).`
+    : ' Remember to also add the CFBR DLC packages below (23 conference packs + 1 Oregon pack) or games will hang on loading.';
+  show('good', `All ${astList.length} College Football Revamped .ast archives verified (BGFA1.05) — will replace stock archives in switch/${g.package}/game_root/.${dlcNote}`, revampedDetected);
+  revamped = astList;
+  updateCreate();
 }
 
 // blur-nx (2026-11-18): the title update (game.json "update"), as the Xbox 360 package the player has (lib/stfs.js reads
@@ -240,6 +353,22 @@ dlcFolderInput?.addEventListener('change', async (event) => {
   // the paths inside the chosen folder (its own name dropped): the game walks into subfolders of dlc/
   await chooseDlc(files.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), size: file.size, file })));
 });
+
+revampedFilesInput?.addEventListener('change', async (event) => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  await chooseRevamped(files.map((file) => ({ path: file.name, size: file.size, file })), `${files.length} files`);
+});
+
+revampedFolderInput?.addEventListener('change', async (event) => {
+  const files = [...event.target.files];
+  event.target.value = '';
+  if (!files.length) return;
+  const top = files[0].webkitRelativePath.split('/')[0];
+  await chooseRevamped(files.map((file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), size: file.size, file })), top);
+});
+
+revampedClear?.addEventListener('click', () => clearRevamped());
 
 folderInput.addEventListener('change', async (event) => {
   const files = [...event.target.files];
@@ -342,6 +471,6 @@ create.addEventListener('click', async () => {
   // 2026-11-23: the re-encodes the page offers (game.json "movies", "audio"; vivapinata-nx-installer's, the user there:
   // "Make sure you give option for user not to rencode as well")
   const options = { movies: !!$('movies')?.checked, audio: !!$('audio')?.checked };
-  worker.postMessage({ entries, dlc, update: update || [], compile: compileBox.checked, options, port: channel.port1 },
+  worker.postMessage({ entries, dlc, revamped, update: update || [], compile: compileBox.checked, options, port: channel.port1 },
                      [channel.port1]);
 });
