@@ -191,6 +191,31 @@ function clearRevamped() {
   updateCreate();
 }
 
+// Fast, zero-OOM SHA-256 fingerprint for multi-GB files: SHA-256(<uint64_le size> || first 64KB || mid 64KB || last 64KB).
+async function sampleSha256(file) {
+  const sz = file.size;
+  const hdr = new ArrayBuffer(8);
+  new DataView(hdr).setBigUint64(0, BigInt(sz), true);
+  let parts;
+  if (sz <= 196608) {
+    parts = [hdr, await file.arrayBuffer()];
+  } else {
+    const mid = Math.floor(sz / 2) - 32768;
+    const [a, b, c] = await Promise.all([
+      file.slice(0, 65536).arrayBuffer(),
+      file.slice(mid, mid + 65536).arrayBuffer(),
+      file.slice(sz - 65536, sz).arrayBuffer(),
+    ]);
+    parts = [hdr, a, b, c];
+  }
+  const total = parts.reduce((n, p) => n + p.byteLength, 0);
+  const buf = new Uint8Array(total);
+  let off = 0;
+  for (const p of parts) { buf.set(new Uint8Array(p), off); off += p.byteLength; }
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  return Array.from(d, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 async function chooseRevamped(list, what) {
   revamped = [];
   dlc = [];
@@ -200,6 +225,13 @@ async function chooseRevamped(list, what) {
   const g = await game;
   const expected = (g.revamped?.files || []).map((f) => f.toLowerCase());
   const wantTid = g.revamped?.title_id ? parseInt(g.revamped.title_id, 16) >>> 0 : 0;
+  const astChecksums = g.revamped?.checksums?.ast || {};
+  const dlcChecksums = g.revamped?.checksums?.dlc || {};
+  const stockSizes = {};
+  try {
+    const b0 = (await manifest).builds?.[0]?.game_files || {};
+    for (const [k, v] of Object.entries(b0)) stockSizes[k.toLowerCase()] = v;
+  } catch {}
   if (!list.length || !expected.length) { clearRevamped(); return; }
   revampedClear.hidden = false;
 
@@ -215,7 +247,7 @@ async function chooseRevamped(list, what) {
   }
 
   const astList = [...astByName.values()];
-  show('', 'Checking Revamped .ast archives and DLC packages...', revampedDetected);
+  show('', 'Verifying Revamped .ast archives and DLC checksums (SHA-256)...', revampedDetected);
 
   const missing = expected.filter((name) => !astByName.has(name));
   if (missing.length) {
@@ -227,10 +259,27 @@ async function chooseRevamped(list, what) {
   }
 
   const badAst = [];
+  let astExact = 0, astAlt = 0;
   for (const e of astList) {
     const hdr = String.fromCharCode(...new Uint8Array(await e.file.slice(0, 8).arrayBuffer()));
-    if (hdr !== 'BGFA1.05') badAst.push(`${e.path} (header "${hdr.replace(/[^\x20-\x7e]/g, '?')}", expected BGFA1.05)`);
-    else if (e.size < 1024 || e.size >= 4294967296) badAst.push(`${e.path} (unexpected size ${formatSize(e.size)})`);
+    if (hdr !== 'BGFA1.05') {
+      badAst.push(`${e.path} (header "${hdr.replace(/[^\x20-\x7e]/g, '?')}", expected BGFA1.05)`);
+      continue;
+    }
+    if (e.size < 1024 || e.size >= 4294967296) {
+      badAst.push(`${e.path} (unexpected size ${formatSize(e.size)})`);
+      continue;
+    }
+    if (stockSizes[e.path] && e.size === stockSizes[e.path]) {
+      badAst.push(`${e.path} appears to be the stock archive, not Revamped`);
+      continue;
+    }
+    const ref = astChecksums[e.path];
+    if (ref) {
+      const digest = await sampleSha256(e.file);
+      if (e.size === ref.size && digest === ref.sample_sha256) astExact++;
+      else astAlt++;
+    }
   }
   if (badAst.length) {
     revampedChosen.textContent = `${what}: ${astList.length}/${expected.length} .ast archives`;
@@ -241,17 +290,35 @@ async function chooseRevamped(list, what) {
   }
 
   const foundDlc = [];
-  let wrongTitle = 0;
+  const badDlc = [];
+  let wrongTitle = 0, dlcExact = 0;
   for (const e of dlcCandidates) {
     const info = await inspectXboxPackage(e.file);
     if (!info) continue;
     if (wantTid && (info.titleId !== wantTid || info.contentType !== 2)) { wrongTitle++; continue; }
+    const baseName = e.path.split('/').pop();
+    const ref = dlcChecksums[baseName];
+    if (ref) {
+      const digest = await sampleSha256(e.file);
+      if (e.size !== ref.size || digest !== ref.sample_sha256) {
+        badDlc.push(`${baseName} (checksum/size mismatch — re-download or re-extract)`);
+        continue;
+      }
+      dlcExact++;
+    }
     const cleanPath = e.path.replace(/^dlc\//i, '');
     foundDlc.push({ ...e, path: cleanPath });
   }
 
   const totalBytes = astList.reduce((n, e) => n + e.size, 0) + foundDlc.reduce((n, e) => n + e.size, 0);
   revampedChosen.textContent = `${what}: ${astList.length} .ast archives + ${foundDlc.length} DLC package${foundDlc.length === 1 ? '' : 's'}, ${formatSize(totalBytes)}`;
+
+  if (badDlc.length) {
+    show('bad', `Corrupted or mismatched CFBR DLC file${badDlc.length === 1 ? '' : 's'}: ${badDlc.slice(0, 4).join('; ')}.`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
 
   if (!foundDlc.length) {
     show('bad', `Found all ${astList.length} Revamped .ast archives, but no NCAA 14 DLC packages (title ${g.revamped.title_id}) in this folder. Put the unpacked CFBR DLC packages (23 conference packs + 1 Oregon pack) in the same folder or a DLC/ subfolder so games do not hang on loading.`, revampedDetected);
@@ -268,8 +335,18 @@ async function chooseRevamped(list, what) {
     return;
   }
 
-  const skippedNote = wrongTitle ? ` (${wrongTitle} non-NCAA14 package${wrongTitle === 1 ? '' : 's'} ignored)` : '';
-  show('good', `Revamped verified: ${astList.length} .ast archives (BGFA1.05) + ${foundDlc.length} DLC package${foundDlc.length === 1 ? '' : 's'} (${g.revamped.title_id})${skippedNote}. Replaces stock .ast files in switch/${g.package}/game_root/ and copies DLC to switch/${g.package}/dlc/.`, revampedDetected);
+  const foundDlcNames = new Set(foundDlc.map((e) => e.path.split('/').pop()));
+  const missingConf = Object.keys(dlcChecksums).filter((k) => !/oregon/i.test(k) && !foundDlcNames.has(k));
+  if (missingConf.length) {
+    show('bad', `Missing ${missingConf.length} CFBR DLC package${missingConf.length === 1 ? '' : 's'}: ${missingConf.slice(0, 5).join(', ')}${missingConf.length > 5 ? ', ...' : ''}.`, revampedDetected);
+    revampedInvalid = true;
+    updateCreate();
+    return;
+  }
+
+  const astNote = astAlt ? `${astExact}/${astList.length} V21 SHA-256 matched, ${astAlt} alternate BGFA1.05 variant` : `${astExact}/${astList.length} V21 SHA-256 verified`;
+  const skippedNote = wrongTitle ? `; ${wrongTitle} non-NCAA14 package${wrongTitle === 1 ? '' : 's'} ignored` : '';
+  show('good', `Revamped verified: ${astList.length} .ast (${astNote}) + ${foundDlc.length} DLC (${dlcExact} SHA-256 verified${skippedNote}). Replaces stock .ast files in switch/${g.package}/game_root/ and copies DLC to switch/${g.package}/dlc/.`, revampedDetected);
   revamped = astList;
   dlc = foundDlc;
   updateCreate();

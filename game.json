@@ -29,7 +29,43 @@
       "qkl_interface.ast",
       "qkl_misc.ast",
       "qkl_stream.ast"
-    ]
+    ],
+    "checksums": {
+      "ast": {
+        "qkl_boot.ast": { "size": 79766082, "sample_sha256": "8c503b589f5454618b6081dea4cea3d883fc1d1083d3770b128649e34892b8fc" },
+        "qkl_cache.ast": { "size": 469479416, "sample_sha256": "da4404dc488e5af7003bfab17f4ec92bd31e675bfaa560823ea9e2dd2cef0f49" },
+        "qkl_fe2ig.ast": { "size": 3326152602, "sample_sha256": "8a44e13ba49215a31bcb2bcc348575fe4c578fdc17743f08b1a87e6f014b24d1" },
+        "qkl_interface.ast": { "size": 369267061, "sample_sha256": "aef716d97e2a3c59794e5ed447c1329fa2c92992bc057a89afe4525ca907b8b4" },
+        "qkl_misc.ast": { "size": 236731112, "sample_sha256": "8505ee4e2c2835cf30f757c40fc7495a35218180731e82ec34dd5725013b63eb" },
+        "qkl_stream.ast": { "size": 1463069515, "sample_sha256": "07ab213b032870434ec4ac2e4fd55ae628562dca3c859fe63f5760bbe27fe3cf" }
+      },
+      "dlc": {
+        "CFBR DLC - ACC #1": { "size": 13463552, "sample_sha256": "1fcf36f0ceef65acc0cefcabcd2caeaeeb5a1a32982aca0908353d23ebd2c073" },
+        "CFBR DLC - ACC #2": { "size": 18505728, "sample_sha256": "8385c361f0d543532363000cfc90d65b040d153f2a4abc97eeedd70b29a952bc" },
+        "CFBR DLC - ACC #3": { "size": 2994176, "sample_sha256": "56f33135d3749a5ea5054e0923c72b2998758c5bfa8e7e06a8dc2c3cd62c997e" },
+        "CFBR DLC - American #1": { "size": 14024704, "sample_sha256": "afb454b674900173826fcb9dbfa79e2cee0741dec4d61bf2fc64c39935571763" },
+        "CFBR DLC - American #2": { "size": 17997824, "sample_sha256": "543f976ac8dce84adf0280f4c92674ebd9343b465685e0309fc331dea8d446e6" },
+        "CFBR DLC - Big 12 #1": { "size": 105549824, "sample_sha256": "b1e8e53ad2e030a759ccdf11c63a42ab5e07b09fff1e855296392400a38adc0f" },
+        "CFBR DLC - Big 12 #2": { "size": 85311488, "sample_sha256": "9510c212a3af560e04ac1bef3e32239de1f66100816eea7e15cf895ffe8880c2" },
+        "CFBR DLC - Big Ten #1": { "size": 34181120, "sample_sha256": "749a2ec9d0f96c9e42c4f15a329f2c3dd0e65727a334bcef905be1ab5521882b" },
+        "CFBR DLC - Big Ten #2": { "size": 36614144, "sample_sha256": "fe20fc7adfcf34af0ce2ac404b347c0db9025490a451ec3c99b02a8183b0632d" },
+        "CFBR DLC - Big Ten #3": { "size": 44822528, "sample_sha256": "ed52f983340ae34ec93a46a6ff0339e29373f6681c1cf316cae2355e3bc59d47" },
+        "CFBR DLC - Big Ten #4": { "size": 43130880, "sample_sha256": "9cf22a9453ead86c5d45168fd948eac2666c7574e7d4e746b9f8065af5c3ef98" },
+        "CFBR DLC - Big Ten #5": { "size": 36089856, "sample_sha256": "696a8c03b793736bd40822fa159bd299a461007e9ecb9930c3e29c07d626d1a1" },
+        "CFBR DLC - C-USA": { "size": 6590464, "sample_sha256": "a5d69ebc04c8a8a05f5d70416d6e75d737b78a61d90649a818a0310206902e30" },
+        "CFBR DLC - FCS Teams": { "size": 40656896, "sample_sha256": "e7beb40fd220ba169785573d901d277321a69fb50f1f8c94ce922ae9524deda7" },
+        "CFBR DLC - Independents": { "size": 1196032, "sample_sha256": "0601f135ccdcbffb5a6b72de02bc95c811bd1d3a9212543c3553573a536f684a" },
+        "CFBR DLC - MAC": { "size": 15130624, "sample_sha256": "04c7a5652cef70d991f63ef9d9041d4d39f640e4bc8bbd2d28dd9f9b2e0e9ec7" },
+        "CFBR DLC - MWC": { "size": 7401472, "sample_sha256": "a86f992645da1043efdb10d9b88889447f130904d742a64c4e0c53ec78db785e" },
+        "CFBR DLC - Misc": { "size": 7258112, "sample_sha256": "8f98ad4dee240a3274cf2c61a1289749a7bd8efb62ce8469b0f969785bbeabef" },
+        "CFBR DLC - Oregon #1": { "size": 89939968, "sample_sha256": "6aa091773c27858603ceb6593fd25b9f377ab3dfcc1e9a8b38bbccb2f6c9e03c" },
+        "CFBR DLC - PAC 12 #1": { "size": 87093248, "sample_sha256": "a25141a5660a4f7573f468a721a5b1b9e3e11524608d2a4de499b78581f35a5a" },
+        "CFBR DLC - PAC 12 #2": { "size": 85946368, "sample_sha256": "166fa5f7886be26e1acc94d7d5030ab25819d73f1847abb4da8da60ddd048430" },
+        "CFBR DLC - SEC #1": { "size": 20701184, "sample_sha256": "f63684de2af4d373f61e164d993ed6d3bf40cf00ddf13b331fc635fcfd26bd29" },
+        "CFBR DLC - SEC #2": { "size": 12066816, "sample_sha256": "6da1f2336c8b4850882c96b7b9608827170c19cefbcdb0d94ac150224841c545" },
+        "CFBR DLC - Sun Belt": { "size": 4501504, "sample_sha256": "b767a3e21cc2133ef9c6022d9e37f1e5db8c8fc890d4e670c95f52127ce03c76" }
+      }
+    }
   },
   "texts": {
     "game": "Your Xbox 360 disc of NCAA Football 14 as an <code>.iso</code>, or the folder it was extracted to (with <code>default.xex</code>, the <code>qkl_*.AST</code> archives and <code>data</code>).",
