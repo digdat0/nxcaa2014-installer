@@ -1,0 +1,63 @@
+log_level = "info"
+banjo_show_fps = true
+input_menu_combo = "L+R+MINUS"
+input_xbox_layout = true
+input_rumble = false
+
+# Audio on core 3: priority 45 + lock-free XMA kick + paired pump ticks
+audio_xma_kicker_system_core = true
+audio_xma_kicker_priority = 45
+audio_xma_kick_wake_idle_only = true
+audio_xma_kick_without_lock = true
+audio_switch_pump_pairs = true
+banjo_xma_frame_cache_mb = 128
+
+# NCAA 14 core layout & pixel-exact rendering
+# Swap now pins preferred Core 0 (mask 0xD), Render on Core 1, Sim on Core 2, Audio/Stage on Core 3
+ncaa_swap_thread_off_render_core = true
+banjo_system_core = 2
+sasrt_compile_threads_core = 3
+renut_wake_priority = 57
+renut_ring_draw_runs = true
+sasrt_gpu_decompress_merge = true
+nxcaa_fused_fp10_exact = true
+ncaa_renut_composite_readback = true
+nier_resolve_level_readback = false
+
+# Critical for NCAA 14 composite textures (field, jerseys, sideline players):
+# Port 1078 routes mip>=1 resolves into separate 1-level textures, breaking WriteResolveToGuestLocked.
+renut_resolve_level_textures = false
+
+# Threaded renderer (runs Swap on Core 0 and Deko3D Render on Core 1 in parallel)
+renut_direct = false
+
+# Base 2082 native uncapped exact GPU & CPU speed-ups
+sasrt_gpu_skip_inert_draws = true
+renut_delta_layout_guard = 0
+banjo_renut_tags_check = 256
+kernel_handle_lookup_striped = true
+kernel_critsec_direct_futex = true
+thread_mutant_acquire_fast = true
+asura_switch_ui_thread_off_core0 = true
+switch_thread_cores = "rnbg ring cleaner=0xA@3,XMA Decoder=0xA@3"
+
+# Mid-frame GPU kicks keep CPU<->GPU overlap high in stadium frames (472 kicks/10s)
+ncaa_midframe_kick_draws = 200
+banjo_deko3d_kick_submit = true
+
+# Exact Deko3D GPU saver: skips unread deferred colour resolves (~1/frame; verified 0 magenta with _poison)
+renut_resolve_cond_copy = true
+
+# Measured-slower / diagnostic switches kept OFF
+renut_upload_clean_evict = false
+banjo_renut_ab_target = 0
+banjo_renut_ab_targets = ""
+switch_perf_count_calls = false
+renut_edram_stencil = false
+sasrt_gpu_skip_cull_both = false
+banjo_renut_deferred_chain = false
+switch_profile_stacks = false
+sasrt_gpu_tiled_cache = false
+sasrt_gpu_lazy_depth_resolve = false
+banjo_deko3d_uam_pressure = false
+banjo_deko3d_variant_log = false
